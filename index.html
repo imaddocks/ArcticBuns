@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Arctic Buns</title>
+<link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  html,body{
+    margin:0;padding:0;overflow:hidden;height:100vh;width:100vw;
+    background:#b8d8e8;cursor:pointer;font-family:system-ui;
+    transition:background 3s ease;user-select:none;touch-action:none;
+  }
+  canvas#snow{position:fixed;inset:0;z-index:0;pointer-events:none;}
+  canvas#spark{position:fixed;inset:0;z-index:1;pointer-events:none;}
+  .bun{
+    position:absolute;width:40px;height:40px;border-radius:50% 50% 40% 40%;
+    background:radial-gradient(circle at 30% 30%,#fff,#dbe9f0);
+    box-shadow:0 0 8px rgba(255,255,255,0.8);
+    transform:translate(-20px,-20px) rotate(var(--rot,0deg));
+    z-index:2;will-change:transform,left,top;
+  }
+  .bun::after{
+    content:"";position:absolute;width:10px;height:18px;background:#fff;
+    border-radius:50%;top:-8px;left:5px;transform:rotate(-10deg);
+    box-shadow:20px 0 #fff;
+  }
+  .footprint{
+    position:absolute;width:6px;height:10px;background:rgba(230,240,255,0.7);
+    border-radius:50%;transform:rotate(var(--rot,0deg));pointer-events:none;
+    z-index:1;box-shadow:inset 0 1px 2px rgba(50,80,100,0.25);
+    animation:fadeprint 3s linear forwards;
+  }
+  @keyframes fadeprint{0%{opacity:.8;}100%{opacity:0;}}
+  #counter{
+    position:fixed;bottom:10px;right:20px;z-index:3;font-weight:700;
+    color:#1a3d52;background:rgba(255,255,255,0.3);
+    padding:8px 14px;border-radius:12px;backdrop-filter:blur(5px);
+  }
+  #reset{
+    position:fixed;bottom:10px;left:20px;z-index:3;font-weight:700;
+    color:#1a3d52;background:rgba(255,255,255,0.4);
+    padding:8px 14px;border:0;border-radius:12px;cursor:pointer;
+    backdrop-filter:blur(5px);transition:background .25s;
+  }
+  #reset:hover{background:rgba(255,255,255,0.7);}
+  @keyframes aurora{
+    0%{background-position:0% 50%;}
+    50%{background-position:100% 50%;}
+    100%{background-position:0% 50%;}
+  }
+  .aurora{
+    background:linear-gradient(270deg,#a8ffd7,#b8d8e8,#7cf4c8,#aee3ff,#8fd0e9);
+    background-size:400% 400%;
+    animation:aurora 15s ease infinite;
+  }
+#title {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  z-index: 0;
+  color: rgba(255, 255, 255, 0.95);
+  font-family: 'Amatic SC', cursive;
+  pointer-events: none;
+  animation: fadeIn 3s ease forwards;
+  text-shadow:
+    0 0 10px rgba(200, 240, 255, 0.9),
+    0 0 20px rgba(180, 220, 255, 0.6);
+}
+#title h1 {
+  margin: 0;
+  font-size: 8vw;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.05em;
+}
+#title p {
+  margin-top: 0.3em;
+  font-size: 2.4vw;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  opacity: 0.9;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(1.05); }
+  to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div id="title">
+  <h1>Arctic</h1>
+  <h1>Buns</h1>
+  <p>Click & Throw</p>
+</div>
+<canvas id="spark"></canvas>
+<div id="counter">Buns: 1</div>
+<button id="reset">Reset</button>
+
+<script>
+(()=>{
+
+const body=document.body;
+const W=()=>window.innerWidth,H=()=>window.innerHeight;
+const R=20,ELASTICITY=1.05,FRICTION=0.996,MIN_SPEED=0.03;
+const FOOTPRINT_CHANCE=0.015,FLICK_SCALE=0.025,TRAIL_MS=120;
+
+const counter=document.getElementById('counter'),reset=document.getElementById('reset');
+const snow=document.getElementById('snow'),sctx=snow.getContext('2d');
+const spark=document.getElementById('spark'),pctx=spark.getContext('2d');
+let flakes=[],buns=[],aurora=false;
+
+function resize(){snow.width=W();snow.height=H();spark.width=W();spark.height=H();}
+window.addEventListener('resize',resize);resize();
+
+function makeSnow(n=120){flakes=Array.from({length:n},()=>({x:Math.random()*W(),y:Math.random()*H(),r:Math.random()*2+1,d:Math.random()*0.8+0.4}));}
+function drawSnow(){
+  sctx.clearRect(0,0,W(),H());
+  sctx.fillStyle='rgba(255,255,255,0.85)';
+  sctx.beginPath();
+  for(const f of flakes){sctx.moveTo(f.x,f.y);sctx.arc(f.x,f.y,f.r,0,Math.PI*2);}
+  sctx.fill();
+  for(const f of flakes){f.y+=f.d;if(f.y>H()){f.y=0;f.x=Math.random()*W();}}
+}
+
+function sparkle(x,y){
+  const count=8;
+  for(let i=0;i<count;i++){
+    sparks.push({x,y,vx:(Math.random()-0.5)*2,vy:(Math.random()-0.5)*2,life:Math.random()*20+20});
+  }
+}
+let sparks=[];
+function drawSparks(){
+  pctx.clearRect(0,0,W(),H());
+  pctx.fillStyle='rgba(255,255,255,0.9)';
+  for(const s of sparks){
+    pctx.beginPath();
+    pctx.arc(s.x,s.y,1.5,0,Math.PI*2);
+    pctx.fill();
+    s.x+=s.vx;s.y+=s.vy;s.vy+=0.02;s.life--;
+  }
+  sparks=sparks.filter(s=>s.life>0);
+}
+
+function footprint(x,y){
+  if(Math.random()>FOOTPRINT_CHANCE)return;
+  const f=document.createElement('div');
+  f.className='footprint';
+  f.style.left=`${x+(Math.random()*10-5)}px`;
+  f.style.top=`${y+(Math.random()*10-5)}px`;
+  f.style.setProperty('--rot',`${Math.random()*360}deg`);
+  body.appendChild(f);
+  setTimeout(()=>f.remove(),3000);
+}
+
+function updateCounter(){counter.textContent=`Buns: ${buns.length}`;}
+function checkAurora(){if(!aurora&&buns.length>=100){aurora=true;body.classList.add('aurora');}else if(aurora&&buns.length<100){aurora=false;body.classList.remove('aurora');}}
+
+function createBun(x,y){
+  const el=document.createElement('div');el.className='bun';
+  el.style.setProperty('--rot',`${Math.random()*360}deg`);
+  body.appendChild(el);
+  const b={el,x,y,vx:(Math.random()-0.5)*0.4,vy:(Math.random()-0.5)*0.4,r:R,m:1};
+  buns.push(b);
+  el.style.left=`${x}px`;el.style.top=`${y}px`;
+  updateCounter();checkAurora();
+  return b;
+}
+
+function pos(b){b.el.style.left=`${b.x}px`;b.el.style.top=`${b.y}px`;}
+
+function wall(b){
+  if(b.x<R){b.x=R;b.vx*=-ELASTICITY;}
+  if(b.x>W()-R){b.x=W()-R;b.vx*=-ELASTICITY;}
+  if(b.y<R){b.y=R;b.vy*=-ELASTICITY;}
+  if(b.y>H()-R){b.y=H()-R;b.vy*=-ELASTICITY;}
+}
+
+function collide(a,b){
+  const dx=b.x-a.x,dy=b.y-a.y,dist2=dx*dx+dy*dy,min=R*2;
+  if(dist2>=min*min||dist2===0)return;
+  const dist=Math.sqrt(dist2),nx=dx/dist,ny=dy/dist,overlap=(min-dist)/2;
+  a.x-=nx*overlap;b.x+=nx*overlap;a.y-=ny*overlap;b.y+=ny*overlap;
+  const rvx=b.vx-a.vx,rvy=b.vy-a.vy,vel=rvx*nx+rvy*ny;
+  if(vel>0)return;
+  const imp=-(1+ELASTICITY)*vel/2;
+  const ix=imp*nx,iy=imp*ny;
+  a.vx-=ix;a.vy-=iy;b.vx+=ix;b.vy+=iy;
+  sparkle(a.x+dx/2,a.y+dy/2);
+}
+
+function physics(){
+  for(const b of buns){
+    b.x+=b.vx;b.y+=b.vy;
+    wall(b);
+    b.vx*=FRICTION;b.vy*=FRICTION;
+    if(Math.abs(b.vx)<MIN_SPEED)b.vx+=(Math.random()-0.5)*0.02;
+    if(Math.abs(b.vy)<MIN_SPEED)b.vy+=(Math.random()-0.5)*0.02;
+    footprint(b.x,b.y);
+  }
+  for(let i=0;i<buns.length;i++){
+    for(let j=i+1;j<buns.length;j++)collide(buns[i],buns[j]);
+  }
+  for(const b of buns)pos(b);
+}
+
+let drag=null,pid=null,trail=[];
+function down(e){
+  if(pid)return;pid=e.pointerId||'m';
+  const x=e.clientX,y=e.clientY;
+  const hit=buns.find(b=>Math.hypot(x-b.x,y-b.y)<R);
+  if(hit){drag=hit;trail.length=0;trail.push({t:performance.now(),x,y});}
+  else{
+    const add=Math.floor(Math.random()*6)+1;
+    for(let i=0;i<add;i++){const ox=(Math.random()-0.5)*120,oy=(Math.random()-0.5)*120;createBun(x+ox,y+oy);}
+  }
+}
+function move(e){
+  if(!drag||pid!== (e.pointerId||'m'))return;
+  const x=e.clientX,y=e.clientY;
+  drag.x=x;drag.y=y;pos(drag);
+  const now=performance.now();trail.push({t:now,x,y});
+  while(trail.length&&now-trail[0].t>TRAIL_MS)trail.shift();
+}
+function up(e){
+  if(pid!==(e.pointerId||'m'))return;
+  if(drag){
+    const now=performance.now();while(trail.length&&now-trail[0].t>TRAIL_MS)trail.shift();
+    if(trail.length>=2){
+      const f=trail[0],l={t:now,x:e.clientX,y:e.clientY},dt=Math.max(1,l.t-f.t);
+      drag.vx=(l.x-f.x)/dt/FLICK_SCALE;
+      drag.vy=(l.y-f.y)/dt/FLICK_SCALE;
+    }
+    drag=null;
+  }
+  pid=null;
+}
+window.addEventListener('pointerdown',down);
+window.addEventListener('pointermove',move);
+window.addEventListener('pointerup',up);
+window.addEventListener('pointercancel',up);
+
+reset.onclick=()=>{
+  buns.forEach(b=>b.el.remove());buns=[];document.querySelectorAll('.footprint').forEach(fp=>fp.remove());
+  body.classList.remove('aurora');aurora=false;updateCounter();
+  createBun(W()/2,H()/2);
+};
+
+function loop(){drawSnow();physics();drawSparks();requestAnimationFrame(loop);}
+makeSnow();createBun(W()/2,H()/2);updateCounter();loop();
+
+})();
+</script>
+</body>
+</html>
