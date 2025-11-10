@@ -71,14 +71,14 @@
 }
 #title h1 {
   margin: 0;
-  font-size: 8vw;
+  font-size: clamp(48px, 8vw, 100px);
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.05em;
 }
 #title p {
   margin-top: 0.3em;
-  font-size: 2.4vw;
+  font-size: clamp(18px, 2.4vw, 36px);
   font-weight: 400;
   letter-spacing: 0.1em;
   opacity: 0.9;
@@ -105,7 +105,7 @@
 
 const body=document.body;
 const W=()=>window.innerWidth,H=()=>window.innerHeight;
-const R=20,ELASTICITY=1.05,FRICTION=0.996,MIN_SPEED=0.03;
+const R=20,ELASTICITY=0.85,FRICTION=0.995,MIN_SPEED=0.03;
 const FOOTPRINT_CHANCE=0.015,FLICK_SCALE=0.025,TRAIL_MS=120;
 
 const counter=document.getElementById('counter'),reset=document.getElementById('reset');
@@ -211,7 +211,9 @@ let drag=null,pid=null,trail=[];
 function down(e){
   if(pid)return;pid=e.pointerId||'m';
   const x=e.clientX,y=e.clientY;
-  const hit=buns.find(b=>Math.hypot(x-b.x,y-b.y)<R);
+// Easier grab radius on mobile
+const radiusBoost = window.innerWidth < 768 ? 25 : 10;
+const hit=buns.find(b=>Math.hypot(x-b.x,y-b.y)<R+radiusBoost);
   if(hit){drag=hit;trail.length=0;trail.push({t:performance.now(),x,y});}
   else{
     const add=Math.floor(Math.random()*6)+1;
